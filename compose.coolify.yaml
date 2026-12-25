@@ -16,7 +16,7 @@ services:
     volumes:
       - rpc_index:/data
       - type: bind
-        source: ${HEARTBEAT_KEY_HOST_FILE:?}
+        source: /etc/hivedex-secrets/thewobs.market.posting
         target: /run/heartbeat/posting_key
         read_only: true
         bind:
@@ -39,7 +39,13 @@ services:
 
   mm-bot:
     build: .
-    entrypoint: ["/usr/local/bin/hivedex-mm"]
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        printf '%s' "$$MM_MARKETS_TOML_B64" | base64 -d > /mm-state/markets.toml.next
+        mv /mm-state/markets.toml.next /mm-state/markets.toml
+        exec /usr/local/bin/hivedex-mm
     restart: unless-stopped
     expose:
       - "8090"
@@ -49,18 +55,13 @@ services:
       MM_BIND_HOST: "0.0.0.0"
       MM_PORT: "8090"
       MM_STATE_DIR: /mm-state
-      MM_CONFIG: /etc/hivedex-mm/markets.toml
+      MM_CONFIG: /mm-state/markets.toml
+      MM_MARKETS_TOML_B64: ${MM_MARKETS_TOML_B64:?}
       MM_DRY_RUN: "true"
       MM_LIMIT_BIDS_ENABLED: "false"
       MM_CURVE_ENABLED: "true"
     volumes:
       - market_state:/mm-state
-      - type: bind
-        source: ${MARKET_CONFIG_HOST_FILE:?}
-        target: /etc/hivedex-mm/markets.toml
-        read_only: true
-        bind:
-          create_host_path: false
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/health"]
       interval: 15s
@@ -81,3 +82,5 @@ volumes:
   market_state:
     external: true
     name: ${MARKET_STATE_VOLUME:?}
+
+
