@@ -81,6 +81,7 @@ volumes:
   rpc_index:
   market_state:
     external: true
-    name: ${MARKET_STATE_VOLUME:?}
+    name: ${MARKET_STATE_VOLUME}
+
 
 
