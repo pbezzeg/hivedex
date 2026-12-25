@@ -1,0 +1,83 @@
+services:
+  hivedexd:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      HIVEDEX_BIND: "0.0.0.0:8080"
+      HIVEDEX_DATA_DIR: /data
+      HIVEDEX_GENESIS_BLOCK: "112549930"
+      HIVEDEX_RPC_QUORUM: "2"
+      HIVEDEX_TRUST_PROXY: "true"
+      HIVEDEX_OPERATOR_ACCOUNT: ${HIVEDEX_OPERATOR_ACCOUNT:?}
+      HIVEDEX_POSTING_KEY_FILE: /run/heartbeat/posting_key
+      HIVEDEX_HEARTBEAT_INTERVAL_BLOCKS: "7200"
+    volumes:
+      - rpc_index:/data
+      - type: bind
+        source: ${HEARTBEAT_KEY_HOST_FILE:?}
+        target: /run/heartbeat/posting_key
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/v1/status"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 512m
+    pids_limit: 128
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  mm-bot:
+    build: .
+    entrypoint: ["/usr/local/bin/hivedex-mm"]
+    restart: unless-stopped
+    expose:
+      - "8090"
+    environment:
+      HIVEDEX_RPC_URL: ${HIVEDEX_RPC_URL:?}
+      MM_ACCOUNT: ${MM_ACCOUNT:?}
+      MM_BIND_HOST: "0.0.0.0"
+      MM_PORT: "8090"
+      MM_STATE_DIR: /mm-state
+      MM_CONFIG: /etc/hivedex-mm/markets.toml
+      MM_DRY_RUN: "true"
+      MM_LIMIT_BIDS_ENABLED: "false"
+      MM_CURVE_ENABLED: "true"
+    volumes:
+      - market_state:/mm-state
+      - type: bind
+        source: ${MARKET_CONFIG_HOST_FILE:?}
+        target: /etc/hivedex-mm/markets.toml
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    pids_limit: 128
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options:
+        max-size: "25m"
+        max-file: "3"
+
+volumes:
+  rpc_index:
+  market_state:
+    external: true
+    name: ${MARKET_STATE_VOLUME:?}
