@@ -2,26 +2,15 @@ services:
   hivedexd:
     build: .
     restart: unless-stopped
-    expose:
-      - "8080"
     environment:
-      HIVEDEX_BIND: "0.0.0.0:8080"
+      HIVEDEX_BIND: "127.0.0.1:8080"
       HIVEDEX_INTERNAL_BIND: "0.0.0.0:8081"
       HIVEDEX_DATA_DIR: /data
       HIVEDEX_GENESIS_BLOCK: "112549930"
       HIVEDEX_RPC_QUORUM: "2"
       HIVEDEX_TRUST_PROXY: "true"
-      HIVEDEX_OPERATOR_ACCOUNT: ${HIVEDEX_OPERATOR_ACCOUNT:?}
-      HIVEDEX_POSTING_KEY_FILE: /run/heartbeat/posting_key
-      HIVEDEX_HEARTBEAT_INTERVAL_BLOCKS: "7200"
     volumes:
       - rpc_index:/data
-      - type: bind
-        source: /etc/hivedex-secrets/thewobs.market.posting
-        target: /run/heartbeat/posting_key
-        read_only: true
-        bind:
-          create_host_path: false
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/v1/status"]
       interval: 15s
