@@ -1,0 +1,83 @@
+services:
+  hivedexd:
+    build: .
+    restart: unless-stopped
+    environment:
+      HIVEDEX_BIND: "127.0.0.1:8080"
+      HIVEDEX_INTERNAL_BIND: "0.0.0.0:8081"
+      HIVEDEX_DATA_DIR: /data
+      HIVEDEX_GENESIS_BLOCK: "112549930"
+      HIVEDEX_RPC_QUORUM: "2"
+      HIVEDEX_TRUST_PROXY: "true"
+    volumes:
+      - rpc_index:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/v1/status"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 512m
+    pids_limit: 128
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  mm-bot:
+    build: .
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        printf '%s' "$$MM_MARKETS_TOML_B64" | base64 -d > /mm-state/markets.toml.next
+        mv /mm-state/markets.toml.next /mm-state/markets.toml
+        exec /usr/local/bin/hivedex-mm
+    restart: unless-stopped
+    expose:
+      - "8090"
+    environment:
+      HIVEDEX_RPC_URL: ${HIVEDEX_RPC_URL:?}
+      MM_ACCOUNT: ${MM_ACCOUNT:?}
+      MM_BIND_HOST: "0.0.0.0"
+      MM_PORT: "8090"
+      MM_STATE_DIR: /mm-state
+      MM_CONFIG: /mm-state/markets.toml
+      MM_MARKETS_TOML_B64: ${MM_MARKETS_TOML_B64:?}
+      MM_DRY_RUN: ${MM_DRY_RUN:-true}
+      MM_ACTIVE_KEY_FILE: /run/market/active_key
+      MM_MAX_SINGLE_BUY_HIVE: ${MM_MAX_SINGLE_BUY_HIVE:-2.500}
+      MM_DAILY_BUY_CAP_HIVE: ${MM_DAILY_BUY_CAP_HIVE:-10.000}
+      MM_LIMIT_BIDS_ENABLED: "false"
+      MM_CURVE_ENABLED: "true"
+    volumes:
+      - market_state:/mm-state
+      - type: bind
+        source: /etc/hivedex-secrets/thewobs.market.active
+        target: /run/market/active_key
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    pids_limit: 128
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options:
+        max-size: "25m"
+        max-file: "3"
+
+volumes:
+  rpc_index:
+  market_state:
+    external: true
+    name: ${MARKET_STATE_VOLUME}
